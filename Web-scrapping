@@ -1,0 +1,44 @@
+import requests
+from bs4 import BeautifulSoup
+import re
+
+KEYWORDS = ['дизайн', 'фото', 'web', 'python']
+
+URL = 'https://habr.com/ru/articles/'
+
+HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/139.0.0.0'
+}
+def main():
+    response = requests.get(URL, headers=HEADERS)
+    if response.status_code != 200:
+        print(f"Ошибка загрузки страницы: {response.status_code}")
+        return
+
+    soup = BeautifulSoup(response.text, 'html.parser')
+
+    articles = soup.find_all('article', class_='tm-articles-list__item')
+    for article in articles:
+        time_tag = article.find('time')
+        pub_date = time_tag['title'] if time_tag else 'Нет даты'
+        title_tag = article.find('a', class_='tm-title__link')
+        if not title_tag:
+            continue
+        title = title_tag.text.strip()
+        link = 'https://habr.com' + title_tag['href']
+
+        preview_tag = article.find('div', class_='tm-article-snippet__lead')
+        preview_text = preview_tag.get_text(strip=True).lower() if preview_tag else ''
+
+        tags = [tag.get_text(strip=True).lower()
+                for tag in article.find_all('a', class_='tm-tags-list__item')]
+
+        search_text = f"{title} {preview_text} {' '.join(tags)}".lower()
+
+        for keyword in KEYWORDS:
+            if re.search(rf'\b{re.escape(keyword.lower())}\b', search_text):
+                print(f"{pub_date} – {title} – {link}")
+                break
+
+if __name__ == '__main__':
+    main()
